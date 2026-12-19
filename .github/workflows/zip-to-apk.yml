@@ -1,0 +1,37 @@
+name: Zip to APK
+on:
+  push:
+    paths: ['*.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build
+        run: |
+          ZIP=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- '*.zip' | head -1)
+          [ -z "$ZIP" ] && ZIP=$(ls -t *.zip | head -1)
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          mkdir /tmp/proj
+          unzip -q "$ZIP" -d /tmp/proj
+          DIR=$(dirname "$(find /tmp/proj -name 'settings.gradle*' | head -1)")
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          cd "$DIR"
+          gradle --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/app.apk"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" app.apk --title "$ZIP" --notes "Built from $ZIP"
