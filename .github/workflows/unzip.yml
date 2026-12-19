@@ -1,0 +1,20 @@
+name: Unzip
+on:
+  push:
+    paths: ['RecPlay-source.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o RecPlay-source.zip
+          rm RecPlay-source.zip
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Unzip RecPlay" || exit 0
+          git push
